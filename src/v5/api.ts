@@ -356,7 +356,7 @@ export interface ContentCapabilityMetric {
 }
 export interface ContentCapabilityPeriod {
     /**
-     * Use lifetime for the latest value, or day or hour for the last saved observation in each UTC bucket.
+     * Use lifetime for the latest value, day or hour for grouped history, or observation for individual saved timestamps.
      */
     'code': ContentCapabilityPeriodCodeEnum;
     /**
@@ -368,7 +368,8 @@ export interface ContentCapabilityPeriod {
 export const ContentCapabilityPeriodCodeEnum = {
     Lifetime: 'lifetime',
     Day: 'day',
-    Hour: 'hour'
+    Hour: 'hour',
+    Observation: 'observation'
 } as const;
 
 export type ContentCapabilityPeriodCodeEnum = typeof ContentCapabilityPeriodCodeEnum[keyof typeof ContentCapabilityPeriodCodeEnum];
@@ -483,7 +484,7 @@ export interface ContentItemInsightsHistoryPublication {
      */
     'preview_url'?: string;
     /**
-     * Saved observations by UTC day or hour in chronological order.
+     * Saved observations in chronological order, grouped by UTC day or hour or returned by individual timestamp.
      */
     'rows': Array<ContentItemInsightsRow>;
 }
@@ -510,7 +511,7 @@ export type ContentItemInsightsResponseDataInner = ContentInsightsPublication | 
 
 export interface ContentItemInsightsRow {
     /**
-     * Start of the UTC day or hour represented by this row.
+     * Start of the UTC interval for day or hour, or the exact saved UTC timestamp for observation.
      */
     'date': string;
     'metrics': Array<ContentInsightsMetric>;
@@ -1658,13 +1659,13 @@ export type ListAnalyticsCollectorTasksSortEnum = typeof ListAnalyticsCollectorT
 export const ContentApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  Use day or hour for chronological history and send from (inclusive) and until (exclusive). The server filters stored observation times to this range before grouping. Each row\'s date is the start of its UTC day or hour. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values use the last stored non-null measurement in the interval. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
+         * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime and observation with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  For chronological history, send from (inclusive) and until (exclusive). The server filters stored observation times to the requested range. Use day or hour to return the last saved values per UTC day or hour; date is the start of the interval. Use observation to return one row per saved timestamp with its original UTC observation time in date. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values in day and hour use the last stored non-null measurement in the interval. With observation, metric values correspond to that exact timestamp. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
          * @summary Get insights for one publication
          * @param {string} id Publication UUID returned as id by Content Insights. Use the same ID on every history page.
-         * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values or day or hour for history.
+         * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values, day or hour for grouped history, or observation for each saved timestamp.
          * @param {Set<string>} [metrics] Comma-separated unique metric codes for the first page. Omit to include all supported saved metrics. Check Capabilities for metric, period and publication type availability. The code published_at is reserved for date ordering.
-         * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
-         * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
+         * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
+         * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
          * @param {number} [limit] Number of history rows on the first page. Defaults to 20 on the server. Omit for lifetime.
          * @param {string} [before] The opaque pagination.next cursor. Send it alone for the next page.
          * @param {string} [after] The opaque pagination.previous cursor. Send it alone for the previous page.
@@ -1821,13 +1822,13 @@ export const ContentApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = ContentApiAxiosParamCreator(configuration)
     return {
         /**
-         * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  Use day or hour for chronological history and send from (inclusive) and until (exclusive). The server filters stored observation times to this range before grouping. Each row\'s date is the start of its UTC day or hour. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values use the last stored non-null measurement in the interval. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
+         * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime and observation with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  For chronological history, send from (inclusive) and until (exclusive). The server filters stored observation times to the requested range. Use day or hour to return the last saved values per UTC day or hour; date is the start of the interval. Use observation to return one row per saved timestamp with its original UTC observation time in date. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values in day and hour use the last stored non-null measurement in the interval. With observation, metric values correspond to that exact timestamp. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
          * @summary Get insights for one publication
          * @param {string} id Publication UUID returned as id by Content Insights. Use the same ID on every history page.
-         * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values or day or hour for history.
+         * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values, day or hour for grouped history, or observation for each saved timestamp.
          * @param {Set<string>} [metrics] Comma-separated unique metric codes for the first page. Omit to include all supported saved metrics. Check Capabilities for metric, period and publication type availability. The code published_at is reserved for date ordering.
-         * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
-         * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
+         * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
+         * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
          * @param {number} [limit] Number of history rows on the first page. Defaults to 20 on the server. Omit for lifetime.
          * @param {string} [before] The opaque pagination.next cursor. Send it alone for the next page.
          * @param {string} [after] The opaque pagination.previous cursor. Send it alone for the previous page.
@@ -1871,13 +1872,13 @@ export const ContentApiFactory = function (configuration?: Configuration, basePa
     const localVarFp = ContentApiFp(configuration)
     return {
         /**
-         * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  Use day or hour for chronological history and send from (inclusive) and until (exclusive). The server filters stored observation times to this range before grouping. Each row\'s date is the start of its UTC day or hour. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values use the last stored non-null measurement in the interval. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
+         * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime and observation with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  For chronological history, send from (inclusive) and until (exclusive). The server filters stored observation times to the requested range. Use day or hour to return the last saved values per UTC day or hour; date is the start of the interval. Use observation to return one row per saved timestamp with its original UTC observation time in date. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values in day and hour use the last stored non-null measurement in the interval. With observation, metric values correspond to that exact timestamp. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
          * @summary Get insights for one publication
          * @param {string} id Publication UUID returned as id by Content Insights. Use the same ID on every history page.
-         * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values or day or hour for history.
+         * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values, day or hour for grouped history, or observation for each saved timestamp.
          * @param {Set<string>} [metrics] Comma-separated unique metric codes for the first page. Omit to include all supported saved metrics. Check Capabilities for metric, period and publication type availability. The code published_at is reserved for date ordering.
-         * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
-         * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
+         * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
+         * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
          * @param {number} [limit] Number of history rows on the first page. Defaults to 20 on the server. Omit for lifetime.
          * @param {string} [before] The opaque pagination.next cursor. Send it alone for the next page.
          * @param {string} [after] The opaque pagination.previous cursor. Send it alone for the previous page.
@@ -1913,13 +1914,13 @@ export const ContentApiFactory = function (configuration?: Configuration, basePa
  */
 export class ContentApi extends BaseAPI {
     /**
-     * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  Use day or hour for chronological history and send from (inclusive) and until (exclusive). The server filters stored observation times to this range before grouping. Each row\'s date is the start of its UTC day or hour. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values use the last stored non-null measurement in the interval. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
+     * Retrieve analytics for one active publication using the id returned by Content Insights. The Bearer token identifies the workspace. Send period on the first request. Capabilities determines which metrics are available for this publication type and period under the current grant. VK Stories are available for lifetime and observation with owner access. Omit metrics to include all supported saved metrics. An unsupported selection returns 422.  Use lifetime for the latest saved values and omit from, until, limit, before and after. The data array contains the publication and its metrics, in the same format as the Content Insights list. Both cursors are null in the lifetime response.  For chronological history, send from (inclusive) and until (exclusive). The server filters stored observation times to the requested range. Use day or hour to return the last saved values per UTC day or hour; date is the start of the interval. Use observation to return one row per saved timestamp with its original UTC observation time in date. Each metric code appears once per row, with its total in value and the breakdown values grouped by dimension and option. Totals and breakdown values in day and hour use the last stored non-null measurement in the interval. With observation, metric values correspond to that exact timestamp. A measured zero is included. Empty intervals are omitted. A publication without measurements has an empty rows array.  For history, use limit to change how many rows are returned. Keep the same publication ID in the path. For the next page, send only before with pagination.next. For the previous page, send only after with pagination.previous. The cursor restores the period, observation window, metrics and page size. Access is checked on every page.
      * @summary Get insights for one publication
      * @param {string} id Publication UUID returned as id by Content Insights. Use the same ID on every history page.
-     * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values or day or hour for history.
+     * @param {GetContentItemInsightsPeriodEnum} [period] Required on the first request. Use lifetime for the latest values, day or hour for grouped history, or observation for each saved timestamp.
      * @param {Set<string>} [metrics] Comma-separated unique metric codes for the first page. Omit to include all supported saved metrics. Check Capabilities for metric, period and publication type availability. The code published_at is reserved for date ordering.
-     * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
-     * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day and hour. Omit for lifetime.
+     * @param {string} [from] Inclusive start of the observation window, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
+     * @param {string} [until] Exclusive end of the observation window, after from, as an RFC 3339 timestamp from 1970 through 2148 in UTC. Required for day, hour and observation. Omit for lifetime.
      * @param {number} [limit] Number of history rows on the first page. Defaults to 20 on the server. Omit for lifetime.
      * @param {string} [before] The opaque pagination.next cursor. Send it alone for the next page.
      * @param {string} [after] The opaque pagination.previous cursor. Send it alone for the previous page.
@@ -1953,7 +1954,8 @@ export class ContentApi extends BaseAPI {
 export const GetContentItemInsightsPeriodEnum = {
     Lifetime: 'lifetime',
     Day: 'day',
-    Hour: 'hour'
+    Hour: 'hour',
+    Observation: 'observation'
 } as const;
 export type GetContentItemInsightsPeriodEnum = typeof GetContentItemInsightsPeriodEnum[keyof typeof GetContentItemInsightsPeriodEnum];
 
