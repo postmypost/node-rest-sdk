@@ -16,3 +16,4 @@
 export * from "./api";
 export * from "./configuration";
 
+export * as v5 from "./v5";

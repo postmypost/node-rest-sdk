@@ -1,6 +1,6 @@
 {
   "name": "@postmypost/rest-sdk",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "OpenAPI client for @postmypost/rest-sdk",
   "author": "OpenAPI-Generator Contributors",
   "repository": {
@@ -43,8 +43,8 @@
     "url": "https://github.com/postmypost/node-rest-sdk/issues",
     "email": "support@postmypost.io"
   },
-  "main": "./dist/index.js",
-  "typings": "./dist/index.d.ts",
+  "main": "./dist/src/index.js",
+  "typings": "./dist/src/index.d.ts",
   "scripts": {
     "build": "tsc",
     "prepare": "npm run build",
