@@ -27,6 +27,26 @@ Install the SDK via npm:
 npm install @postmypost/node-rest-sdk --save
 ```
 
+## API v5 local preview
+
+The existing client uses v4.1. The separate v5 client is generated from
+`rest-v5.yaml` with OpenAPI Generator 7.28.0. Start the local Go API and
+set `API_TOKEN` to its test token. Override the server URL as shown below.
+This example creates a project and lists the newest projects first.
+
+```js
+import { v5 } from '@postmypost/rest-sdk';
+
+const projects = new v5.ProjectsApi(new v5.Configuration({
+  basePath: 'http://127.0.0.1:18090/v5',
+  accessToken: process.env.API_TOKEN,
+}));
+const created = await projects.createProject({ name: 'Preview', timezone_id: 528 });
+const page = await projects.getProjects('-id', 1, 10);
+```
+
+Run the offline test with `npm run build && node --test test/v5-projects.test.js`.
+
 ## Usage Example
 
 ### Scheduling a Publication
