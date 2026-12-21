@@ -43,14 +43,16 @@ const projects = new v5.ProjectsApi(new v5.Configuration({
 }));
 const created = await projects.createProject({ name: 'Preview', timezone_id: 528 });
 const page = await projects.getProjects('id:desc');
-const members = await projects.getProjectMembers(new Set([created.data.id]));
+const members = await projects.getProjectMembers(created.data.id);
 if (members.data.pagination.next) {
-  const more = await projects.getProjectMembers(undefined, undefined, members.data.pagination.next);
+  const more = await projects.getProjectMembers(created.data.id, undefined, members.data.pagination.next);
 }
 ```
 
 For the next page, send only `before` with `pagination.next`. To go back, send
-only `after` with `pagination.previous`. Each cursor preserves the original filters.
+only `after` with `pagination.previous`. Keep the project ID in the member list path.
+To leave a project, call `projects.removeProjectMember(projectId, userId)`
+with your own user ID. Owners must transfer ownership first.
 
 Run the offline test with `npm run build && node --test test/v5-projects.test.js`.
 

@@ -1,7 +1,7 @@
 /* tslint:disable */
 /**
  * Postmypost REST API
- * Local preview of API v5. Use your local server and a test Bearer token.
+ * Local preview of project management in API v5. Use your local server and a test Bearer token.
  *
  * The version of the OpenAPI document: 5.0.0-preview.1
  *

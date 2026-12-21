@@ -25,11 +25,15 @@ test('v5 client uses the configured host and token for project operations', asyn
     hashtag_random: 0, substitute_location_rule: 0, hashtag_min: null, hashtag_max: null,
   };
   await api.updateProjectSettings(1, settings);
-  await api.getProjectMembers(new Set([12, 34]), 10);
-  await api.getProjectMembers(undefined, undefined, 'next.cursor');
-  await api.getProjectMembers(undefined, undefined, undefined, 'prev.cursor');
+  await api.getProjectMembers(12, 10);
+  await api.getProjectMembers(12, undefined, 'next.cursor');
+  await api.getProjectMembers(12, undefined, undefined, 'prev.cursor');
   await api.getProjects(undefined, undefined, undefined, undefined, undefined, 'next.cursor');
   await api.getProjects(undefined, undefined, undefined, undefined, undefined, undefined, 'prev.cursor');
+  await api.removeProjectMember(12, 2);
+  const deletion = requests.pop();
+  assert.equal(deletion.method, 'delete');
+  assert.equal(deletion.url, basePath + '/projects/12/members/2');
   const [create, list, edit, clear, save, ...pages] = requests;
   assert.equal(create.method, 'post');
   assert.equal(create.url, basePath + '/projects');
@@ -37,9 +41,9 @@ test('v5 client uses the configured host and token for project operations', asyn
   assert.equal(list.method, 'get');
   assert.equal(decodeURIComponent(list.url), basePath + '/projects?sort=name:asc,id:desc&limit=10');
   assert.deepEqual(pages.map(r => decodeURIComponent(r.url).slice(basePath.length)), [
-    '/project-members?project_id=12,34&limit=10',
-    '/project-members?before=next.cursor',
-    '/project-members?after=prev.cursor',
+    '/projects/12/members?limit=10',
+    '/projects/12/members?before=next.cursor',
+    '/projects/12/members?after=prev.cursor',
     '/projects?before=next.cursor',
     '/projects?after=prev.cursor',
   ]);
