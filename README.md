@@ -42,8 +42,15 @@ const projects = new v5.ProjectsApi(new v5.Configuration({
   accessToken: process.env.API_TOKEN,
 }));
 const created = await projects.createProject({ name: 'Preview', timezone_id: 528 });
-const page = await projects.getProjects('-id', 1, 10);
+const page = await projects.getProjects('id:desc');
+const members = await projects.getProjectMembers(new Set([created.data.id]));
+if (members.data.pagination.next) {
+  const more = await projects.getProjectMembers(undefined, undefined, members.data.pagination.next);
+}
 ```
+
+For the next page, send only `before` with `pagination.next`. To go back, send
+only `after` with `pagination.previous`. Each cursor preserves the original filters.
 
 Run the offline test with `npm run build && node --test test/v5-projects.test.js`.
 

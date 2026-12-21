@@ -17,7 +17,7 @@ test('v5 client uses the configured host and token for project operations', asyn
 
   const body = { name: 'Preview', timezone_id: 528 };
   await api.createProject(body);
-  await api.getProjects('-id', 1, 10);
+  await api.getProjects('name:asc,id:desc', undefined, undefined, undefined, 10);
   await api.updateProject(1, { color: 0 });
   await api.updateProject(1, { avatar_file_id: null });
   const settings = {
@@ -25,12 +25,24 @@ test('v5 client uses the configured host and token for project operations', asyn
     hashtag_random: 0, substitute_location_rule: 0, hashtag_min: null, hashtag_max: null,
   };
   await api.updateProjectSettings(1, settings);
-  const [create, list, edit, clear, save] = requests;
+  await api.getProjectMembers(new Set([12, 34]), 10);
+  await api.getProjectMembers(undefined, undefined, 'next.cursor');
+  await api.getProjectMembers(undefined, undefined, undefined, 'prev.cursor');
+  await api.getProjects(undefined, undefined, undefined, undefined, undefined, 'next.cursor');
+  await api.getProjects(undefined, undefined, undefined, undefined, undefined, undefined, 'prev.cursor');
+  const [create, list, edit, clear, save, ...pages] = requests;
   assert.equal(create.method, 'post');
   assert.equal(create.url, basePath + '/projects');
   assert.deepEqual(JSON.parse(create.data), body);
   assert.equal(list.method, 'get');
-  assert.equal(list.url, basePath + '/projects?sort=-id&page=1&per_page=10');
+  assert.equal(decodeURIComponent(list.url), basePath + '/projects?sort=name:asc,id:desc&limit=10');
+  assert.deepEqual(pages.map(r => decodeURIComponent(r.url).slice(basePath.length)), [
+    '/project-members?project_id=12,34&limit=10',
+    '/project-members?before=next.cursor',
+    '/project-members?after=prev.cursor',
+    '/projects?before=next.cursor',
+    '/projects?after=prev.cursor',
+  ]);
   assert.equal(edit.method, 'patch');
   assert.equal(edit.url, basePath + '/projects/1');
   assert.deepEqual(JSON.parse(edit.data), { color: 0 });

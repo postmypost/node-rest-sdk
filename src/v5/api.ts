@@ -29,6 +29,9 @@ export interface AddProjectMemberRequest {
      * Team (1) or client (2).
      */
     'user_type'?: AddProjectMemberRequestUserTypeEnum;
+    /**
+     * Permissions for staff. Ownership, transfer and project deletion cannot be delegated.
+     */
     'rule_names': Set<AddProjectMemberRequestRuleNamesEnum>;
 }
 
@@ -39,9 +42,7 @@ export const AddProjectMemberRequestUserTypeEnum = {
 
 export type AddProjectMemberRequestUserTypeEnum = typeof AddProjectMemberRequestUserTypeEnum[keyof typeof AddProjectMemberRequestUserTypeEnum];
 export const AddProjectMemberRequestRuleNamesEnum = {
-    PostProjectChangeOwner: 'postProjectChangeOwner',
     PostProjectUpdate: 'postProjectUpdate',
-    PostProjectDelete: 'postProjectDelete',
     PostProjectPublicationModeration: 'postProjectPublicationModeration',
     PostProjectPublicationIndex: 'postProjectPublicationIndex',
     PostProjectPublicationCreate: 'postProjectPublicationCreate',
@@ -133,12 +134,14 @@ export interface MoveProjectRequest {
     'current_index': number;
 }
 export interface Pagination {
-    'page': number;
-    'per_page': number;
-    'total_pages': number;
-    'total_count': number;
-    'prev': number | null;
-    'next': number | null;
+    /**
+     * Opaque cursor for before, or null on the last page.
+     */
+    'next': string | null;
+    /**
+     * Opaque cursor for after, or null on the first page.
+     */
+    'previous': string | null;
 }
 export interface Project {
     'id': number;
@@ -182,6 +185,7 @@ export interface ProjectMember {
     'access_type': ProjectMemberAccessTypeEnum;
     'user_type': ProjectMemberUserTypeEnum;
     'rule_names': Array<string>;
+    'project_id': number;
 }
 
 export const ProjectMemberAccessTypeEnum = {
@@ -197,6 +201,10 @@ export const ProjectMemberUserTypeEnum = {
 
 export type ProjectMemberUserTypeEnum = typeof ProjectMemberUserTypeEnum[keyof typeof ProjectMemberUserTypeEnum];
 
+export interface ProjectMembersResponse {
+    'data': Array<ProjectMember>;
+    'pagination': Pagination;
+}
 export interface ProjectSettings {
     'publication_time': string;
     'substitute_hashtag_publication': ProjectSettingsSubstituteHashtagPublicationEnum;
@@ -236,17 +244,18 @@ export type ProjectSettingsSubstituteLocationRuleEnum = typeof ProjectSettingsSu
 
 export interface ProjectsResponse {
     'data': Array<Project>;
-    'pages': Pagination;
+    'pagination': Pagination;
 }
 export interface TransferProjectRequest {
     'owner_id': number;
+    /**
+     * Permissions for staff. Ownership, transfer and project deletion cannot be delegated.
+     */
     'rules': Set<TransferProjectRequestRulesEnum>;
 }
 
 export const TransferProjectRequestRulesEnum = {
-    PostProjectChangeOwner: 'postProjectChangeOwner',
     PostProjectUpdate: 'postProjectUpdate',
-    PostProjectDelete: 'postProjectDelete',
     PostProjectPublicationModeration: 'postProjectPublicationModeration',
     PostProjectPublicationIndex: 'postProjectPublicationIndex',
     PostProjectPublicationCreate: 'postProjectPublicationCreate',
@@ -316,6 +325,9 @@ export interface UpdateProjectMemberRequest {
      * Team (1) or client (2).
      */
     'user_type'?: UpdateProjectMemberRequestUserTypeEnum;
+    /**
+     * Permissions for staff. Ownership, transfer and project deletion cannot be delegated.
+     */
     'rule_names': Set<UpdateProjectMemberRequestRuleNamesEnum>;
 }
 
@@ -326,9 +338,7 @@ export const UpdateProjectMemberRequestUserTypeEnum = {
 
 export type UpdateProjectMemberRequestUserTypeEnum = typeof UpdateProjectMemberRequestUserTypeEnum[keyof typeof UpdateProjectMemberRequestUserTypeEnum];
 export const UpdateProjectMemberRequestRuleNamesEnum = {
-    PostProjectChangeOwner: 'postProjectChangeOwner',
     PostProjectUpdate: 'postProjectUpdate',
-    PostProjectDelete: 'postProjectDelete',
     PostProjectPublicationModeration: 'postProjectPublicationModeration',
     PostProjectPublicationIndex: 'postProjectPublicationIndex',
     PostProjectPublicationCreate: 'postProjectPublicationCreate',
@@ -608,17 +618,17 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         *
+         * The first request requires project_id. Each membership includes its project_id. Sorted by project_id and then membership id. Inaccessible projects fail the entire request. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
          * @summary List registered members
-         * @param {number} id Project ID.
+         * @param {Set<number>} [projectId] On the first request, provide 1 to 50 distinct project IDs separated by commas.
+         * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+         * @param {string} [before] Send only pagination.next to retrieve the next page.
+         * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getProjectMembers: async (id: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'id' is not null or undefined
-            assertParamExists('getProjectMembers', 'id', id)
-            const localVarPath = `/projects/{id}/members`
-                .replace('{id}', encodeURIComponent(String(id)));
+        getProjectMembers: async (projectId?: Set<number>, limit?: number, before?: string, after?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/project-members`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -633,6 +643,22 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             // authentication BearerAuth required
             // http bearer authentication required
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (projectId) {
+                localVarQueryParameter['project_id'] = Array.from(projectId).join(COLLECTION_FORMATS.csv);
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+            if (before !== undefined) {
+                localVarQueryParameter['before'] = before;
+            }
+
+            if (after !== undefined) {
+                localVarQueryParameter['after'] = after;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -684,18 +710,19 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Returns a page of accessible projects. Pages beyond the end return the last page.
+         * Returns accessible projects. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
          * @summary List projects
-         * @param {string} [sort] Sort by id, name, timezone_id or personal position. Separate keys with commas and prefix descending keys with a minus sign.
-         * @param {number} [page] Page number, starting at 1.
-         * @param {number} [perPage] Number of projects per page.
-         * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects.
+         * @param {string} [sort] Comma-separated fields with explicit asc or desc direction. Choose name, timezone_id, position or id once each. Defaults to name:asc with id as a tie-breaker. Use position:asc,name:asc for drag and drop.
+         * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects. Defaults to active on the server.
          * @param {number} [id] Filter by project ID.
          * @param {string} [name] Find a substring of the project name.
+         * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+         * @param {string} [before] Send only pagination.next to retrieve the next page.
+         * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getProjects: async (sort?: string, page?: number, perPage?: number, status?: GetProjectsStatusEnum, id?: number, name?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getProjects: async (sort?: string, status?: GetProjectsStatusEnum, id?: number, name?: string, limit?: number, before?: string, after?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/projects`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -716,14 +743,6 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
                 localVarQueryParameter['sort'] = sort;
             }
 
-            if (page !== undefined) {
-                localVarQueryParameter['page'] = page;
-            }
-
-            if (perPage !== undefined) {
-                localVarQueryParameter['per_page'] = perPage;
-            }
-
             if (status !== undefined) {
                 localVarQueryParameter['status'] = status;
             }
@@ -734,6 +753,18 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
 
             if (name !== undefined) {
                 localVarQueryParameter['name'] = name;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+            if (before !== undefined) {
+                localVarQueryParameter['before'] = before;
+            }
+
+            if (after !== undefined) {
+                localVarQueryParameter['after'] = after;
             }
 
             localVarHeaderParameter['Accept'] = 'application/json';
@@ -1160,14 +1191,17 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *
+         * The first request requires project_id. Each membership includes its project_id. Sorted by project_id and then membership id. Inaccessible projects fail the entire request. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
          * @summary List registered members
-         * @param {number} id Project ID.
+         * @param {Set<number>} [projectId] On the first request, provide 1 to 50 distinct project IDs separated by commas.
+         * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+         * @param {string} [before] Send only pagination.next to retrieve the next page.
+         * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getProjectMembers(id: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<ProjectMember>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getProjectMembers(id, options);
+        async getProjectMembers(projectId?: Set<number>, limit?: number, before?: string, after?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ProjectMembersResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getProjectMembers(projectId, limit, before, after, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ProjectsApi.getProjectMembers']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1186,19 +1220,20 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Returns a page of accessible projects. Pages beyond the end return the last page.
+         * Returns accessible projects. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
          * @summary List projects
-         * @param {string} [sort] Sort by id, name, timezone_id or personal position. Separate keys with commas and prefix descending keys with a minus sign.
-         * @param {number} [page] Page number, starting at 1.
-         * @param {number} [perPage] Number of projects per page.
-         * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects.
+         * @param {string} [sort] Comma-separated fields with explicit asc or desc direction. Choose name, timezone_id, position or id once each. Defaults to name:asc with id as a tie-breaker. Use position:asc,name:asc for drag and drop.
+         * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects. Defaults to active on the server.
          * @param {number} [id] Filter by project ID.
          * @param {string} [name] Find a substring of the project name.
+         * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+         * @param {string} [before] Send only pagination.next to retrieve the next page.
+         * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getProjects(sort?: string, page?: number, perPage?: number, status?: GetProjectsStatusEnum, id?: number, name?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ProjectsResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getProjects(sort, page, perPage, status, id, name, options);
+        async getProjects(sort?: string, status?: GetProjectsStatusEnum, id?: number, name?: string, limit?: number, before?: string, after?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ProjectsResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getProjects(sort, status, id, name, limit, before, after, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ProjectsApi.getProjects']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1375,14 +1410,17 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.getProject(id, options).then((request) => request(axios, basePath));
         },
         /**
-         *
+         * The first request requires project_id. Each membership includes its project_id. Sorted by project_id and then membership id. Inaccessible projects fail the entire request. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
          * @summary List registered members
-         * @param {number} id Project ID.
+         * @param {Set<number>} [projectId] On the first request, provide 1 to 50 distinct project IDs separated by commas.
+         * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+         * @param {string} [before] Send only pagination.next to retrieve the next page.
+         * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getProjectMembers(id: number, options?: RawAxiosRequestConfig): AxiosPromise<Array<ProjectMember>> {
-            return localVarFp.getProjectMembers(id, options).then((request) => request(axios, basePath));
+        getProjectMembers(projectId?: Set<number>, limit?: number, before?: string, after?: string, options?: RawAxiosRequestConfig): AxiosPromise<ProjectMembersResponse> {
+            return localVarFp.getProjectMembers(projectId, limit, before, after, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1395,19 +1433,20 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.getProjectSettings(id, options).then((request) => request(axios, basePath));
         },
         /**
-         * Returns a page of accessible projects. Pages beyond the end return the last page.
+         * Returns accessible projects. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
          * @summary List projects
-         * @param {string} [sort] Sort by id, name, timezone_id or personal position. Separate keys with commas and prefix descending keys with a minus sign.
-         * @param {number} [page] Page number, starting at 1.
-         * @param {number} [perPage] Number of projects per page.
-         * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects.
+         * @param {string} [sort] Comma-separated fields with explicit asc or desc direction. Choose name, timezone_id, position or id once each. Defaults to name:asc with id as a tie-breaker. Use position:asc,name:asc for drag and drop.
+         * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects. Defaults to active on the server.
          * @param {number} [id] Filter by project ID.
          * @param {string} [name] Find a substring of the project name.
+         * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+         * @param {string} [before] Send only pagination.next to retrieve the next page.
+         * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getProjects(sort?: string, page?: number, perPage?: number, status?: GetProjectsStatusEnum, id?: number, name?: string, options?: RawAxiosRequestConfig): AxiosPromise<ProjectsResponse> {
-            return localVarFp.getProjects(sort, page, perPage, status, id, name, options).then((request) => request(axios, basePath));
+        getProjects(sort?: string, status?: GetProjectsStatusEnum, id?: number, name?: string, limit?: number, before?: string, after?: string, options?: RawAxiosRequestConfig): AxiosPromise<ProjectsResponse> {
+            return localVarFp.getProjects(sort, status, id, name, limit, before, after, options).then((request) => request(axios, basePath));
         },
         /**
          * Removes only your own access. Owners must transfer ownership before leaving.
@@ -1560,14 +1599,17 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     *
+     * The first request requires project_id. Each membership includes its project_id. Sorted by project_id and then membership id. Inaccessible projects fail the entire request. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
      * @summary List registered members
-     * @param {number} id Project ID.
+     * @param {Set<number>} [projectId] On the first request, provide 1 to 50 distinct project IDs separated by commas.
+     * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+     * @param {string} [before] Send only pagination.next to retrieve the next page.
+     * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getProjectMembers(id: number, options?: RawAxiosRequestConfig) {
-        return ProjectsApiFp(this.configuration).getProjectMembers(id, options).then((request) => request(this.axios, this.basePath));
+    public getProjectMembers(projectId?: Set<number>, limit?: number, before?: string, after?: string, options?: RawAxiosRequestConfig) {
+        return ProjectsApiFp(this.configuration).getProjectMembers(projectId, limit, before, after, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1582,19 +1624,20 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * Returns a page of accessible projects. Pages beyond the end return the last page.
+     * Returns accessible projects. Pass only before with pagination.next to continue or only after with pagination.previous to go back. The signed cursor preserves the filters, ordering and limit. Access is checked on every page.
      * @summary List projects
-     * @param {string} [sort] Sort by id, name, timezone_id or personal position. Separate keys with commas and prefix descending keys with a minus sign.
-     * @param {number} [page] Page number, starting at 1.
-     * @param {number} [perPage] Number of projects per page.
-     * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects.
+     * @param {string} [sort] Comma-separated fields with explicit asc or desc direction. Choose name, timezone_id, position or id once each. Defaults to name:asc with id as a tie-breaker. Use position:asc,name:asc for drag and drop.
+     * @param {GetProjectsStatusEnum} [status] Choose active (1) or archived (2) projects. Defaults to active on the server.
      * @param {number} [id] Filter by project ID.
      * @param {string} [name] Find a substring of the project name.
+     * @param {number} [limit] Page size for the first request. Defaults to 20 on the server.
+     * @param {string} [before] Send only pagination.next to retrieve the next page.
+     * @param {string} [after] Send only pagination.previous to retrieve the preceding page.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getProjects(sort?: string, page?: number, perPage?: number, status?: GetProjectsStatusEnum, id?: number, name?: string, options?: RawAxiosRequestConfig) {
-        return ProjectsApiFp(this.configuration).getProjects(sort, page, perPage, status, id, name, options).then((request) => request(this.axios, this.basePath));
+    public getProjects(sort?: string, status?: GetProjectsStatusEnum, id?: number, name?: string, limit?: number, before?: string, after?: string, options?: RawAxiosRequestConfig) {
+        return ProjectsApiFp(this.configuration).getProjects(sort, status, id, name, limit, before, after, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
