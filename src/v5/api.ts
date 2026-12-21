@@ -503,7 +503,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Creates a project owned by the authenticated user. Requires permission to create projects.
+         * Creates a project owned by the authenticated user. Requires permission to create projects. The avatar must be an active file from your account.
          * @summary Create a project
          * @param {CreateProjectRequest} createProjectRequest
          * @param {*} [options] Override http request option.
@@ -944,7 +944,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Send only the fields to change. Set avatar_file_id to null to remove the avatar.
+         * Send only the fields to change. Use an active file from your account or set avatar_file_id to null to remove the avatar.
          * @summary Edit a project
          * @param {number} id Project ID.
          * @param {UpdateProjectRequest} updateProjectRequest
@@ -1113,7 +1113,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Creates a project owned by the authenticated user. Requires permission to create projects.
+         * Creates a project owned by the authenticated user. Requires permission to create projects. The avatar must be an active file from your account.
          * @summary Create a project
          * @param {CreateProjectRequest} createProjectRequest
          * @param {*} [options] Override http request option.
@@ -1255,7 +1255,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Send only the fields to change. Set avatar_file_id to null to remove the avatar.
+         * Send only the fields to change. Use an active file from your account or set avatar_file_id to null to remove the avatar.
          * @summary Edit a project
          * @param {number} id Project ID.
          * @param {UpdateProjectRequest} updateProjectRequest
@@ -1328,7 +1328,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.archiveProject(id, options).then((request) => request(axios, basePath));
         },
         /**
-         * Creates a project owned by the authenticated user. Requires permission to create projects.
+         * Creates a project owned by the authenticated user. Requires permission to create projects. The avatar must be an active file from your account.
          * @summary Create a project
          * @param {CreateProjectRequest} createProjectRequest
          * @param {*} [options] Override http request option.
@@ -1440,7 +1440,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.transferProject(id, transferProjectRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Send only the fields to change. Set avatar_file_id to null to remove the avatar.
+         * Send only the fields to change. Use an active file from your account or set avatar_file_id to null to remove the avatar.
          * @summary Edit a project
          * @param {number} id Project ID.
          * @param {UpdateProjectRequest} updateProjectRequest
@@ -1504,7 +1504,7 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * Creates a project owned by the authenticated user. Requires permission to create projects.
+     * Creates a project owned by the authenticated user. Requires permission to create projects. The avatar must be an active file from your account.
      * @summary Create a project
      * @param {CreateProjectRequest} createProjectRequest
      * @param {*} [options] Override http request option.
@@ -1626,7 +1626,7 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * Send only the fields to change. Set avatar_file_id to null to remove the avatar.
+     * Send only the fields to change. Use an active file from your account or set avatar_file_id to null to remove the avatar.
      * @summary Edit a project
      * @param {number} id Project ID.
      * @param {UpdateProjectRequest} updateProjectRequest
