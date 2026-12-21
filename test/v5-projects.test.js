@@ -78,3 +78,29 @@ test('create, page through and cancel invitations', async () => {
     ['delete', url + '/23'],
   ]);
 });
+
+test('invite with the selected access rule name and no parent grant', async () => {
+  const rules = [
+    { name: 'postProjectPublicationModeration', group: 'general', title: 'Управление публикациями' },
+    { name: 'postProjectPublicationIndex', group: 'general', title: 'Просмотр публикаций',
+      parent_name: 'postProjectPublicationModeration' },
+  ];
+  const languages = [];
+  const adapter = async request => {
+    assert.equal(request.method, 'get');
+    assert.equal(request.url, basePath + '/projects/12/access-rules');
+    languages.push(request.headers.get('Accept-Language'));
+    return { status: 200, data: { data: rules } };
+  };
+  const { api, requests } = client();
+  await api.getProjectAccessRules(12, undefined, { adapter });
+  const { data: choices } = await api.getProjectAccessRules(12, 'ru', { adapter });
+  assert.deepEqual(languages, [undefined, 'ru']);
+  const selected = choices.data.find(rule => rule.name === v5.ProjectRuleName.PostProjectPublicationIndex);
+  assert.equal(selected.title, 'Просмотр публикаций');
+  assert.equal(selected.parent_name, v5.ProjectRuleName.PostProjectPublicationModeration);
+
+  const email = 'colleague@example.test';
+  await api.createProjectInvitation(12, { email, rule_names: new Set([selected.name]) });
+  assert.deepEqual(requests[0].body, { email, rule_names: ['postProjectPublicationIndex'] });
+});

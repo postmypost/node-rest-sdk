@@ -49,9 +49,12 @@ const created = await projects.createProject({ name: 'Preview', timezone_id: 528
 await projects.updateProject(created.data.id, {
   settings: { publication_time: '12:30:00', hashtag_min: 0, hashtag_max: 3 },
 });
+const { data: choices } = await projects.getProjectAccessRules(created.data.id, 'en');
+const viewPosts = choices.data.find(rule => rule.name === v5.ProjectRuleName.PostProjectPublicationIndex);
+if (!viewPosts) throw new Error('View posts is unavailable for this project');
 const invitation = await projects.createProjectInvitation(created.data.id, {
   email: 'colleague@example.test',
-  rule_names: new Set(['postProjectPublicationIndex']),
+  rule_names: new Set([viewPosts.name]),
 });
 const page = await projects.getProjects('id:desc');
 const members = await projects.getProjectMembers(created.data.id);
@@ -63,6 +66,10 @@ if (members.data.pagination.next) {
 PATCH preserves omitted settings. Set both hashtag limits to `null` to clear them.
 To reorder a project, include both zero-based indices `previous_index` and
 `current_index` in the same PATCH. Read settings from the individual project.
+
+The access rules list is specific to the project and caller. Use `'ru'` for
+Russian titles or omit the language for English. Display `title` and submit
+the selected `name`. Including its `parent_name` would grant broader access.
 
 An invitation with status `pending` awaits signup. A `granted` invitation gives
 a registered user immediate access. Only pending invitations can be cancelled.
