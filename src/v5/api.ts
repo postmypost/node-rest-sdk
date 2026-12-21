@@ -1251,7 +1251,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Choose rule_names with GET /projects/{id}/access-rules. This replaces the full selection.
+         * Choose rule_names with GET /projects/{id}/access-rules. Send the complete selection of visible permissions. Existing hidden permissions are preserved. You cannot add hidden permissions.
          * @summary Replace member permissions
          * @param {number} id Project ID.
          * @param {number} userId Registered user ID.
@@ -1550,7 +1550,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Choose rule_names with GET /projects/{id}/access-rules. This replaces the full selection.
+         * Choose rule_names with GET /projects/{id}/access-rules. Send the complete selection of visible permissions. Existing hidden permissions are preserved. You cannot add hidden permissions.
          * @summary Replace member permissions
          * @param {number} id Project ID.
          * @param {number} userId Registered user ID.
@@ -1725,7 +1725,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.updateProject(requestParameters.id, requestParameters.updateProjectRequest, requestParameters.acceptLanguage, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
         },
         /**
-         * Choose rule_names with GET /projects/{id}/access-rules. This replaces the full selection.
+         * Choose rule_names with GET /projects/{id}/access-rules. Send the complete selection of visible permissions. Existing hidden permissions are preserved. You cannot add hidden permissions.
          * @summary Replace member permissions
          * @param {ProjectsApiUpdateProjectMemberRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -2284,7 +2284,7 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * Choose rule_names with GET /projects/{id}/access-rules. This replaces the full selection.
+     * Choose rule_names with GET /projects/{id}/access-rules. Send the complete selection of visible permissions. Existing hidden permissions are preserved. You cannot add hidden permissions.
      * @summary Replace member permissions
      * @param {ProjectsApiUpdateProjectMemberRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
