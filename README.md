@@ -32,40 +32,68 @@ npm install @postmypost/node-rest-sdk --save
 Run `npm ci` in this checkout, then install the local package in your
 example project using `npm install /path/to/postmypost-node-rest-sdk`.
 
+Starting with preview.4, v5 methods take one request object. For example,
+use `getProjects({ before: cursor })` for the next page. Older positional
+v5 calls must be migrated. The v4.1 API keeps its original signatures.
+
 The existing client uses v4.1. The separate v5 client is generated from
 `rest-v5.yaml` with OpenAPI Generator 7.28.0. Start the local Go API and
 set `API_TOKEN` to its test token. Override the server URL as shown below.
-This example creates a project, updates its publishing settings and sends
-an invitation. The local preview captures the email in Mailpit.
+This example chooses a time zone, creates a project, updates its settings
+and sends an invitation. The local preview captures the email in Mailpit.
 
 ```js
 import { v5 } from '@postmypost/rest-sdk';
 
-const projects = new v5.ProjectsApi(new v5.Configuration({
+const config = new v5.Configuration({
   basePath: 'http://127.0.0.1:18090/v5',
   accessToken: process.env.API_TOKEN,
-}));
-const created = await projects.createProject({ name: 'Preview', timezone_id: 528 });
-await projects.updateProject(created.data.id, {
-  settings: { publication_time: '12:30:00', hashtag_min: 0, hashtag_max: 3 },
 });
-const { data: choices } = await projects.getProjectAccessRules(created.data.id, 'en');
+const projects = new v5.ProjectsApi(config);
+const zones = await new v5.TimezonesApi(config).getTimezones({ id: 528 });
+const zone = zones.data.data[0];
+if (!zone) throw new Error('Time zone unavailable');
+const createKey = crypto.randomUUID();
+const created = await projects.createProject({
+  createProjectRequest: { name: 'Preview', timezone_id: zone.id },
+  idempotencyKey: createKey,
+});
+const id = created.data.id;
+await projects.updateProject({
+  id,
+  ifMatch: created.headers.etag,
+  updateProjectRequest: {
+    settings: { publication_time: '12:30:00', hashtag_min: 0, hashtag_max: 3 },
+  },
+});
+const { data: choices } = await projects.getProjectAccessRules({ id, acceptLanguage: 'en' });
 const viewPosts = choices.data.find(rule => rule.name === v5.ProjectRuleName.PostProjectPublicationIndex);
 if (!viewPosts) throw new Error('View posts is unavailable for this project');
-const invitation = await projects.createProjectInvitation(created.data.id, {
-  email: 'colleague@example.test',
-  rule_names: new Set([viewPosts.name]),
+const invitation = await projects.createProjectInvitation({
+  id,
+  createProjectInvitationRequest: {
+    email: 'colleague@example.test',
+    rule_names: new Set([viewPosts.name]),
+  },
 });
-const page = await projects.getProjects('id:desc');
-const members = await projects.getProjectMembers(created.data.id);
-if (members.data.pagination.next) {
-  const more = await projects.getProjectMembers(created.data.id, undefined, members.data.pagination.next);
+const page = await projects.getProjects({ sort: 'position:asc,name:asc', limit: 10 });
+const orderVersion = page.headers['x-order-version'];
+if (page.data.pagination.next) {
+  const more = await projects.getProjects({ before: page.data.pagination.next });
 }
 ```
 
 PATCH preserves omitted settings. Set both hashtag limits to `null` to clear them.
-To reorder a project, include both zero-based indices `previous_index` and
-`current_index` in the same PATCH. Read settings from the individual project.
+List entries are `ProjectSummary` objects. Individual `Project` responses include
+`settings`. To reorder projects, send `previous_index`, `current_index` and
+`order_version` together. Use zero-based indices in the full list for one
+status and copy `X-Order-Version` from that list. Reload the order on 409.
+
+For a POST retry within 24 hours, reuse the same idempotency key and body.
+For edits, preserve the quotes in the project ETag. Reload and review the
+project on 412. Use the stable error `code` for application logic and each
+`errors[].field` path to show a localized message. Include `X-Request-ID`
+in reports. Read the response body from Axios `error.response?.data`.
 
 The access rules list is specific to the project and caller. Use `'ru'` for
 Russian titles or omit the language for English. Display `title` and submit
@@ -76,10 +104,20 @@ a registered user immediate access. Only pending invitations can be cancelled.
 
 For the next page, send only `before` with `pagination.next`. To go back, send
 only `after` with `pagination.previous`. Keep the project ID in the member list path.
-To leave a project, call `projects.removeProjectMember(projectId, userId)`
+To leave a project, call `projects.removeProjectMember({ id: projectId, userId })`
 with your own user ID. Owners must transfer ownership first.
 
+For regeneration, see `scripts/sdk/README.md` in the OpenAPI repository.
 Run the offline test with `npm run build && node --test test/v5-projects.test.js`.
+
+To check the local Go API with its disposable test fixtures, run the optional
+integration test. It creates a temporary project, retries the same request,
+checks conditional edits and validation errors, then deletes the project.
+
+```sh
+POSTMYPOST_V5_SMOKE_URL=http://127.0.0.1:18490/v5 API_TOKEN=local-user-1 \
+  node --test test/v5-live.js
+```
 
 ## Usage Example
 
