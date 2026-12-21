@@ -29,10 +29,14 @@ npm install @postmypost/node-rest-sdk --save
 
 ## API v5 local preview
 
+Run `npm ci` in this checkout, then install the local package in your
+example project using `npm install /path/to/postmypost-node-rest-sdk`.
+
 The existing client uses v4.1. The separate v5 client is generated from
 `rest-v5.yaml` with OpenAPI Generator 7.28.0. Start the local Go API and
 set `API_TOKEN` to its test token. Override the server URL as shown below.
-This example creates a project and lists the newest projects first.
+This example creates a project, updates its publishing settings and sends
+an invitation. The local preview captures the email in Mailpit.
 
 ```js
 import { v5 } from '@postmypost/rest-sdk';
@@ -42,12 +46,26 @@ const projects = new v5.ProjectsApi(new v5.Configuration({
   accessToken: process.env.API_TOKEN,
 }));
 const created = await projects.createProject({ name: 'Preview', timezone_id: 528 });
+await projects.updateProject(created.data.id, {
+  settings: { publication_time: '12:30:00', hashtag_min: 0, hashtag_max: 3 },
+});
+const invitation = await projects.createProjectInvitation(created.data.id, {
+  email: 'colleague@example.test',
+  rule_names: new Set(['postProjectPublicationIndex']),
+});
 const page = await projects.getProjects('id:desc');
 const members = await projects.getProjectMembers(created.data.id);
 if (members.data.pagination.next) {
   const more = await projects.getProjectMembers(created.data.id, undefined, members.data.pagination.next);
 }
 ```
+
+PATCH preserves omitted settings. Set both hashtag limits to `null` to clear them.
+To reorder a project, include both zero-based indices `previous_index` and
+`current_index` in the same PATCH. Read settings from the individual project.
+
+An invitation with status `pending` awaits signup. A `granted` invitation gives
+a registered user immediate access. Only pending invitations can be cancelled.
 
 For the next page, send only `before` with `pagination.next`. To go back, send
 only `after` with `pagination.previous`. Keep the project ID in the member list path.
