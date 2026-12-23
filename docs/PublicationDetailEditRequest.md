@@ -20,6 +20,7 @@ Name | Type | Description | Notes
 **x_reply_settings** | [**PublicationDetailXReplySettingsEnum**](PublicationDetailXReplySettingsEnum.md) |  | [optional] [default to undefined]
 **instagram_share_to_feed** | **boolean** | Share to Instagram feed | [optional] [default to undefined]
 **nsfw** | **boolean** | Not safe for work flag | [optional] [default to undefined]
+**is_ai_generated** | **boolean** | Mark the post as AI-generated on supported platforms. | [optional] [default to undefined]
 **file_ids** | **Array&lt;number&gt;** | File IDs | [optional] [default to undefined]
 
 ## Example
@@ -42,6 +43,7 @@ const instance: PublicationDetailEditRequest = {
     x_reply_settings,
     instagram_share_to_feed,
     nsfw,
+    is_ai_generated,
     file_ids,
 };
 ```
