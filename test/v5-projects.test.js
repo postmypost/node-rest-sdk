@@ -10,14 +10,15 @@ function client() {
     assert.equal(request.headers.Authorization, 'Bearer local-test');
     const { method, url, data } = request;
     requests.push({ method, url: decodeURIComponent(url), body: data && JSON.parse(data) });
+    if (request.headers.has('If-Match')) requests.at(-1).ifMatch = request.headers.get('If-Match');
     return { status: method === 'post' ? 201 : 200, data: {} };
   };
-  const api = new v5.ProjectsApi(new v5.Configuration({
+  const config = new v5.Configuration({
     basePath,
     accessToken: 'local-test',
     baseOptions: { adapter },
-  }));
-  return { api, requests };
+  });
+  return { api: new v5.ProjectsApi(config), config, requests };
 }
 
 test('create and patch preserve omitted fields, explicit nulls and zero indices', async () => {
@@ -47,7 +48,10 @@ test('project and member cursors are sent without filters or limits', async () =
   await api.getProjectMembers({ id: 12, after: 'prev.cursor' });
   await api.getProjects({ before: 'next.cursor' });
   await api.getProjects({ after: 'prev.cursor' });
-  await api.removeProjectMember({ id: 12, userId: 2 });
+  await assert.rejects(api.removeProjectMember({ id: 12, memberId: 23 }), { field: 'ifMatch' });
+  const ifMatch = '"' + 'a'.repeat(64) + '"';
+  await api.removeProjectMember({ id: 12, memberId: 23, ifMatch });
+  assert.equal(requests.at(-1).ifMatch, ifMatch);
   assert.deepEqual(requests.map(r => [r.method, r.url]), [
     ['get', basePath + '/projects?sort=name:asc,id:desc&limit=10'],
     ['get', basePath + '/projects/12/members?limit=10'],
@@ -55,7 +59,7 @@ test('project and member cursors are sent without filters or limits', async () =
     ['get', basePath + '/projects/12/members?after=prev.cursor'],
     ['get', basePath + '/projects?before=next.cursor'],
     ['get', basePath + '/projects?after=prev.cursor'],
-    ['delete', basePath + '/projects/12/members/2'],
+    ['delete', basePath + '/projects/12/members/23'],
   ]);
 });
 
@@ -88,13 +92,13 @@ test('invite with the selected access rule name and no parent grant', async () =
   const languages = [];
   const adapter = async request => {
     assert.equal(request.method, 'get');
-    assert.equal(request.url, basePath + '/projects/12/access-rules');
+    assert.equal(request.url, basePath + '/access-rules?project_id=12');
     languages.push(request.headers.get('Accept-Language'));
     return { status: 200, data: { data: rules } };
   };
   const { api, requests } = client();
-  await api.getProjectAccessRules({ id: 12 }, { adapter });
-  const { data: choices } = await api.getProjectAccessRules({ id: 12, acceptLanguage: 'ru' }, { adapter });
+  await api.getProjectAccessRules({ projectId: 12 }, { adapter });
+  const { data: choices } = await api.getProjectAccessRules({ projectId: 12, acceptLanguage: 'ru' }, { adapter });
   assert.deepEqual(languages, [undefined, 'ru']);
   const selected = choices.data.find(rule => rule.name === v5.ProjectRuleName.PostProjectPublicationIndex);
   assert.equal(selected.title, 'Просмотр публикаций');
@@ -145,10 +149,59 @@ test('time zones keep fractional offsets and page with just the cursor', async (
       pagination: { next: 'next.cursor', previous: null },
     } };
   };
-  const api = new v5.TimezonesApi(new v5.Configuration({ basePath, baseOptions: { adapter } }));
+  const api = new v5.ReferenceApi(new v5.Configuration({ basePath, baseOptions: { adapter } }));
   const first = await api.getTimezones({ name: 'Asia', limit: 1 });
   assert.equal(first.data.data[0].utc_offset, 5.75);
   assert.equal(first.headers['x-request-id'], 'req-1');
   await api.getTimezones({ before: first.data.pagination.next });
-  assert.deepEqual(requests, [basePath + '/timezones?name=Asia&limit=1', basePath + '/timezones?before=next.cursor']);
+  assert.deepEqual(requests, [basePath + '/reference/timezones?name=Asia&limit=1', basePath + '/reference/timezones?before=next.cursor']);
+});
+
+test('v5 modules route project collections, single resources and cursor pages', async () => {
+  const { config, requests } = client();
+  const project = { projectId: 12 };
+  const runId = '0123456789abcdef01234567';
+  const cases = [
+    [v5.AccountsApi, 'getAccounts', project, '/accounts?project_id=12'],
+    [v5.AutomationApi, 'getAutomationRun', { id: runId }, '/automation/runs/' + runId],
+    [v5.DiscussionApi, 'getDiscussionComments', { ...project, taskId: 7 }, '/discussion/comments?project_id=12&task_id=7'],
+    [v5.DiscussionApi, 'markDiscussionRead', { id: 9 }, '/discussion/comments/9/read', 'put'],
+    [v5.LocationApi, 'getLocations', project, '/location/places?project_id=12'],
+    [v5.LocationApi, 'getLocationRules', project, '/location/rules?project_id=12'],
+    [v5.LocationApi, 'getLocationSuggestions', { ...project, q: 'Park' }, '/location/suggestions?project_id=12&q=Park'],
+    [v5.MediaApi, 'getFile', { id: 88 }, '/media/files/88'],
+    [v5.ModulesApi, 'getModules', {}, '/modules/catalog'],
+    [v5.ModulesApi, 'getProjectModules', project, '/modules/connections?project_id=12'],
+    [v5.NotificationsApi, 'getNotificationRules', project, '/notifications/recipients?project_id=12'],
+    [v5.PixtaApi, 'getPixtaDocuments', project, '/pixta/documents?project_id=12'],
+    [v5.PixtaApi, 'getPixtaTemplates', { before: 'next.cursor' }, '/pixta/templates?before=next.cursor'],
+    [v5.PixtaApi, 'getPixtaExport', { id: 7 }, '/pixta/exports/7'],
+    [v5.PlanningApi, 'getPublicationCalendar', project, '/planning/calendar?project_id=12'],
+    [v5.PublicationsApi, 'getPublicationHistory', { id: 42 }, '/publications/42/history'],
+    [v5.PublicationsApi, 'getPublicationHistory', { id: 42, before: 'next.cursor' }, '/publications/42/history?before=next.cursor'],
+    [v5.PublicationsApi, 'getPublicationPreview', { id: 42 }, '/publications/42/preview'],
+    [v5.PublishingApi, 'getTagRules', project, '/publishing/rules/hashtags?project_id=12'],
+    [v5.SettingsApi, 'getQuickAnswers', project, '/settings/quick-answers?project_id=12'],
+    [v5.SocialApi, 'getMentionSuggestions', { accountId: 3, q: 'VK' }, '/social/mention-suggestions?account_id=3&q=VK'],
+    [v5.TasksApi, 'getTaskSteps', { ...project, boardId: 6 }, '/tasks/columns?project_id=12&board_id=6'],
+    [v5.TasksApi, 'getTasks', { ...project, boardId: 6, stepId: 8 }, '/tasks/cards?project_id=12&board_id=6&step_id=8'],
+    [v5.WidgetsApi, 'getWidgets', {}, '/widgets/catalog'],
+    [v5.WidgetsApi, 'getProjectWidgets', project, '/widgets/placements?project_id=12'],
+  ];
+  for (const [Api, operation, args, path, method = 'get'] of cases) {
+    await new Api(config)[operation](args);
+    assert.deepEqual(requests.shift(), { method, url: basePath + path, body: undefined }, operation);
+  }
+  await assert.rejects(new v5.PublicationsApi(config).getPublicationHistory({ publicationId: 42 }), { field: 'id' });
+});
+
+test('guest preview sends only the link credential in the Authorization header', async () => {
+  const key = 'a_-1'.repeat(8);
+  const adapter = async request => {
+    assert.equal(request.url, basePath + '/publications/42/shared-preview');
+    assert.equal(request.headers.get('Authorization'), 'Bearer ' + key);
+    return { status: 200, data: {} };
+  };
+  const guest = new v5.Configuration({ basePath, accessToken: key, baseOptions: { adapter } });
+  await new v5.PublicationsApi(guest).getSharedPublication({ id: 42 });
 });

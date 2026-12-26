@@ -29,12 +29,27 @@ npm install @postmypost/node-rest-sdk --save
 
 ## API v5 local preview
 
+Use `StudioMediaApi` and `studioMediaCreate` with `project_id`,
+`source_file_id` and `cover_file_id` to save a separate version of a video
+with its cover. Attach the returned `file_id` to a publication.
+
+The preview includes `StudioContentApi`. On the named-operation server use
+`studioContentCreate` for a new draft and `studioContentUpdate` for a change.
+Supply `post_at` with a time zone offset when creating a draft. Omit it
+when updating other fields to keep the date. A draft date alone does
+not schedule delivery.
+Send the entire `variants` array when replacing content. Omit it to retain
+existing variants. [Request examples](test/v5-studio.test.js) cover a removed video
+cover and explicit `false` for `instagram.share_to_feed` and `ai_generated`.
+
 Run `npm ci` in this checkout, then install the local package in your
 example project using `npm install /path/to/postmypost-node-rest-sdk`.
 
-Starting with preview.4, v5 methods take one request object. For example,
-use `getProjects({ before: cursor })` for the next page. Older positional
-v5 calls must be migrated. The v4.1 API keeps its original signatures.
+Preview.40 groups v5 operations into 19 API classes. Each class matches a
+Swagger section. Update earlier v5 imports and use the matching local server.
+For example, time zones now belong to `ReferenceApi`, and publication history
+uses `GET /publications/{id}/history` with the publication ID in the path.
+Pass one request object to each v5 method. The v4.1 API keeps its original signatures.
 
 The existing client uses v4.1. The separate v5 client is generated from
 `rest-v5.yaml` with OpenAPI Generator 7.28.0. Start the local Go API and
@@ -43,6 +58,7 @@ This example chooses a time zone, creates a project, updates its settings
 and sends an invitation. The local preview captures the email in Mailpit.
 
 ```js
+import { randomUUID } from 'node:crypto';
 import { v5 } from '@postmypost/rest-sdk';
 
 const config = new v5.Configuration({
@@ -50,10 +66,10 @@ const config = new v5.Configuration({
   accessToken: process.env.API_TOKEN,
 });
 const projects = new v5.ProjectsApi(config);
-const zones = await new v5.TimezonesApi(config).getTimezones({ id: 528 });
+const zones = await new v5.ReferenceApi(config).getTimezones({ id: 528 });
 const zone = zones.data.data[0];
 if (!zone) throw new Error('Time zone unavailable');
-const createKey = crypto.randomUUID();
+const createKey = randomUUID();
 const created = await projects.createProject({
   createProjectRequest: { name: 'Preview', timezone_id: zone.id },
   idempotencyKey: createKey,
@@ -66,7 +82,7 @@ await projects.updateProject({
     settings: { publication_time: '12:30:00', hashtag_min: 0, hashtag_max: 3 },
   },
 });
-const { data: choices } = await projects.getProjectAccessRules({ id, acceptLanguage: 'en' });
+const { data: choices } = await projects.getProjectAccessRules({ projectId: id, acceptLanguage: 'en' });
 const viewPosts = choices.data.find(rule => rule.name === v5.ProjectRuleName.PostProjectPublicationIndex);
 if (!viewPosts) throw new Error('View posts is unavailable for this project');
 const invitation = await projects.createProjectInvitation({
@@ -104,8 +120,38 @@ a registered user immediate access. Only pending invitations can be cancelled.
 
 For the next page, send only `before` with `pagination.next`. To go back, send
 only `after` with `pagination.previous`. Keep the project ID in the member list path.
-To leave a project, call `projects.removeProjectMember({ id: projectId, userId })`
-with your own user ID. Owners must transfer ownership first.
+To leave a project, find your membership in `getProjectMembers({ id })`.
+Pass its `id` as `memberId` and its current `version` in double quotes as
+`ifMatch`. Owners must transfer ownership first.
+
+```js
+await projects.removeProjectMember({
+  id, memberId: membership.id, ifMatch: '"' + membership.version + '"',
+});
+```
+
+### Module requests
+
+The following calls use the same configuration and an existing project.
+Use IDs for resources visible to the current user. History also requires
+ownership or publication moderation rights.
+
+```js
+const documents = await new v5.PixtaApi(config).getPixtaDocuments({ projectId: 12 });
+const places = await new v5.LocationApi(config).getLocations({ projectId: 12 });
+const comments = await new v5.DiscussionApi(config).getDiscussionComments({
+  projectId: 12, publicationId: 42,
+});
+const publications = new v5.PublicationsApi(config);
+const history = await publications.getPublicationHistory({ id: 42, limit: 10 });
+if (history.data.pagination.next) {
+  const more = await publications.getPublicationHistory({ id: 42, before: history.data.pagination.next });
+}
+```
+
+For guest previews, configure a separate `PublicationsApi` with the private
+link fragment as its Bearer token. Call `getSharedPublication({ id: 42 })`
+without adding the key to the URL.
 
 For regeneration, see `scripts/sdk/README.md` in the OpenAPI repository.
 Run the offline test with `npm run build && node --test test/v5-projects.test.js`.

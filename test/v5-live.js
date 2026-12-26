@@ -11,7 +11,7 @@ test('local v5 project lifecycle', { skip: !basePath }, async () => {
     basePath, accessToken: process.env.API_TOKEN,
     baseOptions: { proxy: false, maxRedirects: 0, timeout: 10000 },
   });
-  const zones = await new v5.TimezonesApi(config).getTimezones({ id: 302 });
+  const zones = await new v5.ReferenceApi(config).getTimezones({ id: 302 });
   assert.equal(zones.data.data[0].utc_offset, 5.75);
   assert.ok(zones.headers['x-request-id']);
 

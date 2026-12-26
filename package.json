@@ -1,6 +1,6 @@
 {
   "name": "@postmypost/rest-sdk",
-  "version": "1.0.11",
+  "version": "1.0.22",
   "description": "OpenAPI client for @postmypost/rest-sdk",
   "author": "OpenAPI-Generator Contributors",
   "repository": {
